@@ -89,7 +89,10 @@ jobs:
         working-directory: firefox
         run: |
           ./mach --no-interactive build
-          ./mach gradle fenix:assembleDebug
+          cd mobile/android/fenix
+          ./gradlew assembleFenixDebug --stacktrace
+
+          
 
       - name: Выгрузить APK
         uses: actions/upload-artifact@v4
