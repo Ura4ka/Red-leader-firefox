@@ -21,6 +21,11 @@ jobs:
       - name: Забрать свой репозиторий
         uses: actions/checkout@v4
 
+      - name: Check assemble tasks
+        working-directory: mobile/android/fenix
+        run: ./gradlew tasks --all | grep -i assemble
+
+
       - name: Освободить место на диске
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
