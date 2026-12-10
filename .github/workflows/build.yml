@@ -91,7 +91,7 @@ jobs:
       - name: Собрать Fenix Debug APK
         working-directory: firefox
         run: |
-          ./mach --no-interactive build
+          
           ./mach gradle :fenix:assembleDebug --console=plain 2>&1 | tee gradle.log
           rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ]; then
