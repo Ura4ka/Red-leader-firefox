@@ -93,21 +93,21 @@ jobs:
       - name: Собрать Fenix Debug APK
         working-directory: firefox
         run: |
-          ./mach --no-interactive configure
-          ./mach --no-interactive build faster 2>&1 | tee build.log
+          ./mach --no-interactive build 2>&1 | tee build.log
           rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ]; then
-            echo "=== ПРИЧИНА ПАДЕНИЯ build faster ==="
-            grep -E -A 5 "FAILURE:|What went wrong:|Execution failed|missing from the object directory|ERROR:|error:" build.log | grep -v "^\s*at " | head -n 60
+            echo "=== ПРИЧИНА ПАДЕНИЯ build ==="
+            grep -E -A 5 "FAILURE:|What went wrong:|Execution failed|ERROR:|error:" build.log | grep -v "^\s*at " | head -n 60
             exit "$rc"
           fi
           ./mach gradle :fenix:assembleDebug --console=plain 2>&1 | tee gradle.log
           rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ]; then
             echo "=== ПРИЧИНА ПАДЕНИЯ gradle ==="
-            grep -E -A 5 "FAILURE:|What went wrong:|Execution failed|missing from the object directory|^> |Caused by:" gradle.log | grep -v "^\s*at " | head -n 60
+            grep -E -A 5 "FAILURE:|What went wrong:|Execution failed|^> |Caused by:" gradle.log | grep -v "^\s*at " | head -n 60
             exit "$rc"
           fi
+
 
 
 
