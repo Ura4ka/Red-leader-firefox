@@ -47,9 +47,9 @@ jobs:
       - name: Подтянуть зависимости Android artifact-режима
         working-directory: firefox
         run: |
-          python3 python/mozboot/bin/bootstrap.py \
-            --no-interactive \
+          ./mach --no-interactive bootstrap \
             --application-choice="GeckoView/Firefox for Android Artifact Mode"
+
 
       - name: Записать mozconfig и лимит памяти Gradle
         working-directory: firefox
