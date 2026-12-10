@@ -91,8 +91,13 @@ jobs:
         working-directory: firefox
         run: |
           ./mach --no-interactive build
-          cd mobile/android/fenix
-          ./gradlew assembleDebug --stacktrace
+          ./mach gradle :fenix:assembleDebug 2>&1 | tee gradle.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            echo "=== ПРИЧИНА ПАДЕНИЯ ==="
+            grep -E "FAILURE:|What went wrong:|Execution failed|^> |Caused by:" gradle.log | grep -v "^\s*at " | head -n 50
+            exit "$rc"
+          fi
 
 
           
