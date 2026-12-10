@@ -91,7 +91,7 @@ jobs:
       - name: Собрать Fenix Debug APK
         working-directory: firefox
         run: |
-          
+          ./mach --no-interactive configure
           ./mach gradle :fenix:assembleDebug --console=plain 2>&1 | tee gradle.log
           rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ]; then
@@ -99,6 +99,7 @@ jobs:
             grep -E "FAILURE:|What went wrong:|Execution failed|^> |Caused by:" gradle.log | grep -v "^\s*at " | head -n 50
             exit "$rc"
           fi
+
 
 
           
