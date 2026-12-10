@@ -66,37 +66,9 @@ jobs:
           org.gradle.parallel=true
           EOF
 
-      - name: Добавить красные XML-оверлеи
-        working-directory: firefox
-        run: |
-          mkdir -p mobile/android/fenix/app/src/main/res/values
-          mkdir -p mobile/android/fenix/app/src/main/res/values-night
+      - name: Применить красную тему
+        run: python3 scripts/apply_red_theme.py
 
-          cat > mobile/android/fenix/app/src/main/res/values/colors_red_override.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <color name="fx_mobile_layer_color_1">#FFF5F5</color>
-              <color name="fx_mobile_layer_color_2">#FDE8E8</color>
-              <color name="fx_mobile_layer_color_3">#F9D2D2</color>
-              <color name="fx_mobile_action_primary">#C62828</color>
-              <color name="fx_mobile_text_color_primary">#230C0E</color>
-              <color name="fx_mobile_text_color_secondary">#6E3B40</color>
-              <color name="fx_mobile_border_color_primary">#E6B8BC</color>
-          </resources>
-          EOF
-
-          cat > mobile/android/fenix/app/src/main/res/values-night/colors_red_override.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <color name="fx_mobile_layer_color_1">#160B0D</color>
-              <color name="fx_mobile_layer_color_2">#241114</color>
-              <color name="fx_mobile_layer_color_3">#33181C</color>
-              <color name="fx_mobile_action_primary">#EF5350</color>
-              <color name="fx_mobile_text_color_primary">#FCECEC</color>
-              <color name="fx_mobile_text_color_secondary">#D7A7AC</color>
-              <color name="fx_mobile_border_color_primary">#52282E</color>
-          </resources>
-          EOF
 
       - name: Применить патч Compose-палитры
         working-directory: firefox
