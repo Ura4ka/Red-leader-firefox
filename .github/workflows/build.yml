@@ -65,7 +65,7 @@ jobs:
           mkdir -p ~/.gradle
           cat > ~/.gradle/gradle.properties <<EOF
           org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=768m
-          org.gradle.parallel=true
+          
           EOF
 
       - name: Применить красную тему
@@ -87,11 +87,12 @@ jobs:
             echo "patches/red-theme.patch не найден — соберётся только XML-часть"
           fi
 
+      
       - name: Собрать Fenix Debug APK
         working-directory: firefox
         run: |
           ./mach --no-interactive build
-          ./mach gradle :fenix:assembleDebug 2>&1 | tee gradle.log
+          ./mach gradle :fenix:assembleDebug --console=plain 2>&1 | tee gradle.log
           rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ]; then
             echo "=== ПРИЧИНА ПАДЕНИЯ ==="
