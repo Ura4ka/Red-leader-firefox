@@ -21,10 +21,6 @@ jobs:
       - name: Забрать свой репозиторий
         uses: actions/checkout@v4
 
-      - name: Check assemble tasks
-        working-directory: mobile/android/fenix
-        run: ./gradlew tasks --all | grep -i assemble
-
 
       - name: Освободить место на диске
         run: |
@@ -96,7 +92,8 @@ jobs:
         run: |
           ./mach --no-interactive build
           cd mobile/android/fenix
-          ./gradlew assembleFenixDebug --stacktrace
+          ./gradlew assembleDebug --stacktrace
+
 
           
 
