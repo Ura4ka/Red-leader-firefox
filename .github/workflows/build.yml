@@ -31,10 +31,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y python3 python3-pip git curl wget unzip ripgrep
 
-      - name: Забрать один срез исходников Firefox
+            - name: Забрать один срез исходников Firefox
         run: |
-          git clone --depth=1 --branch "${{ inputs.firefox_ref }}" \
-            https://github.com firefox
+          REPO_URL="https://github.com""/mozilla-firefox/firefox.git"
+          git clone --depth=1 --branch "${{ inputs.firefox_ref }}" "$REPO_URL" firefox
+
 
       - name: Найти файлы темы в этой ревизии
         working-directory: firefox
