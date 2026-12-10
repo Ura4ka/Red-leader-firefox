@@ -71,10 +71,12 @@ jobs:
       - name: Применить красную тему
         run: python3 scripts/apply_red_theme.py
 
-      - name: Поставить свою иконку
+      - name: Применить иконку
         run: |
           python3 -m pip install --quiet pillow
           python3 scripts/apply_icon.py
+          find firefox/mobile/android/fenix/app/src/debug/res/mipmap-* \
+            -type f \( -name 'ic_launcher.webp' -o -name 'ic_launcher_round.webp' \) -delete
 
 
       - name: Применить патч Compose-палитры
