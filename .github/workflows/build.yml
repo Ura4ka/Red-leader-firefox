@@ -12,6 +12,9 @@ on:
         required: true
         default: "aarch64"
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,7 +23,6 @@ jobs:
     steps:
       - name: Забрать свой репозиторий
         uses: actions/checkout@v4
-
 
       - name: Освободить место на диске
         run: |
@@ -32,12 +34,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y python3 python3-pip git curl wget unzip ripgrep
 
-      
       - name: Забрать один срез исходников Firefox
         run: |
           REPO_URL="https://github.com""/mozilla-firefox/firefox.git"
           git clone --depth=1 --branch "${{ inputs.firefox_ref }}" "$REPO_URL" firefox
-
 
       - name: Найти файлы темы в этой ревизии
         working-directory: firefox
@@ -52,7 +52,6 @@ jobs:
           ./mach --no-interactive bootstrap \
             --application-choice="GeckoView/Firefox for Android Artifact Mode"
 
-
       - name: Записать mozconfig и лимит памяти Gradle
         working-directory: firefox
         run: |
@@ -65,7 +64,6 @@ jobs:
           mkdir -p ~/.gradle
           cat > ~/.gradle/gradle.properties <<EOF
           org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=768m
-          
           EOF
 
       - name: Применить красную тему
@@ -78,7 +76,6 @@ jobs:
           find firefox/mobile/android/fenix/app/src/debug/res/mipmap-* \
             -type f \( -name 'ic_launcher.webp' -o -name 'ic_launcher_round.webp' \) -delete
 
-
       - name: Применить патч Compose-палитры
         working-directory: firefox
         run: |
@@ -89,7 +86,6 @@ jobs:
             echo "patches/red-theme.patch не найден — соберётся только XML-часть"
           fi
 
-      
       - name: Собрать Fenix Debug APK
         working-directory: firefox
         run: |
@@ -108,16 +104,17 @@ jobs:
             exit "$rc"
           fi
 
-
-
-
-
-
-          
-
       - name: Выгрузить APK
         uses: actions/upload-artifact@v4
         with:
           name: red-fenix-${{ inputs.target_abi }}-debug
           path: firefox/obj-*/gradle/build/mobile/android/fenix/app/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Опубликовать APK в Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: red-fenix-${{ inputs.target_abi }}-run-${{ github.run_number }}
+          name: Red Fenix (${{ inputs.target_abi }}, run #${{ github.run_number }})
+          files: firefox/obj-*/gradle/build/mobile/android/fenix/app/outputs/apk/debug/*.apk
+          fail_on_unmatched_files: true
