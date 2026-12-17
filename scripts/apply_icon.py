@@ -50,14 +50,14 @@ if not SRC.exists():
 
 raw = strip_white_bg(Image.open(SRC))
 
+# Удаляем ТОЛЬКО файлы основной иконки (с точкой после имени), сохраняя ic_launcher_retro_2004 и др.
+TARGET_STEMS = ("ic_launcher", "ic_launcher_round")
+
 for res in RES_DIRS:
-    # Полная очистка старых иконок (.webp, .png, .xml), чтобы избежать дубликатов при сборке
-    for old in res.glob("mipmap-*/ic_launcher*"):
-        if old.is_file():
-            old.unlink()
-    for old in res.glob("drawable*/ic_launcher*"):
-        if old.is_file():
-            old.unlink()
+    for pattern in ("mipmap-*/*", "drawable*/*"):
+        for old in res.glob(pattern):
+            if old.is_file() and old.stem in TARGET_STEMS:
+                old.unlink()
 
     for folder, px in SIZES.items():
         out_dir = res / folder
