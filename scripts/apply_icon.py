@@ -25,12 +25,10 @@ WHITE_THRESHOLD = 240
 def strip_white_bg(im: Image.Image, threshold: int = WHITE_THRESHOLD) -> Image.Image:
     im = im.convert("RGBA")
     pixels = im.getdata()
-    cleaned = []
-    for r, g, b, a in pixels:
-        if a > 0 and r >= threshold and g >= threshold and b >= threshold:
-            cleaned.append((r, g, b, 0))
-        else:
-            cleaned.append((r, g, b, a))
+    cleaned = [
+        (r, g, b, 0) if (a > 0 and r >= threshold and g >= threshold and b >= threshold) else (r, g, b, a)
+        for r, g, b, a in pixels
+    ]
     im.putdata(cleaned)
     return im
 
@@ -53,8 +51,13 @@ if not SRC.exists():
 raw = strip_white_bg(Image.open(SRC))
 
 for res in RES_DIRS:
-    if not res.exists() and res.parent.name != "debug":
-        continue
+    # Полная очистка старых иконок (.webp, .png, .xml), чтобы избежать дубликатов при сборке
+    for old in res.glob("mipmap-*/ic_launcher*"):
+        if old.is_file():
+            old.unlink()
+    for old in res.glob("drawable*/ic_launcher*"):
+        if old.is_file():
+            old.unlink()
 
     for folder, px in SIZES.items():
         out_dir = res / folder
@@ -87,5 +90,4 @@ for res in RES_DIRS:
         encoding="utf-8",
     )
 
-print("Custom launcher icon applied.")
- 
+print("Custom launcher icon applied cleanly.")
