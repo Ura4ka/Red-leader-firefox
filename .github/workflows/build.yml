@@ -38,7 +38,7 @@ jobs:
         run: |
           HOST="https://github.com"
           PATH_REPO="/mozilla-firefox/firefox.git"
-          git clone --depth=1 --branch "${{ inputs.firefox_ref }}" "${HOST}${PATH_REPO}" firefox
+          git clone --depth=100 --branch "${{ inputs.firefox_ref }}" "${HOST}${PATH_REPO}" firefox
 
 
       - name: Найти файлы темы в этой ревизии
