@@ -36,7 +36,7 @@ jobs:
 
       - name: Забрать один срез исходников Firefox
         run: |
-          REPO_URL="https://github.com""/mozilla-firefox/firefox.git"
+          REPO_URL="https://github.com"
           git clone --depth=1 --branch "${{ inputs.firefox_ref }}" "$REPO_URL" firefox
 
       - name: Найти файлы темы в этой ревизии
@@ -73,8 +73,6 @@ jobs:
         run: |
           python3 -m pip install --quiet pillow
           python3 scripts/apply_icon.py
-          rm -rf firefox/mobile/android/fenix/app/src/debug/res/mipmap-*
-          rm -f firefox/mobile/android/fenix/app/src/debug/res/drawable/ic_launcher*
 
       - name: Применить патч Compose-палитры
         working-directory: firefox
@@ -96,7 +94,7 @@ jobs:
             grep -E -A 5 "FAILURE:|What went wrong:|Execution failed|ERROR:|error:" build.log | grep -v "^\s*at " | head -n 60
             exit "$rc"
           fi
-          ./mach gradle :fenix:assembleDebug --console=plain 2>&1 | tee gradle.log
+          ./mach gradle :fenix:assembleFenixDebug --console=plain 2>&1 | tee gradle.log
           rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ]; then
             echo "=== ПРИЧИНА ПАДЕНИЯ gradle ==="
@@ -108,7 +106,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: red-fenix-${{ inputs.target_abi }}-debug
-          path: firefox/obj-*/gradle/build/mobile/android/fenix/app/outputs/apk/debug/*.apk
+          path: firefox/obj-*/gradle/build/mobile/android/fenix/app/outputs/apk/fenixDebug/*.apk
           if-no-files-found: error
 
       - name: Опубликовать APK в Releases
@@ -116,5 +114,5 @@ jobs:
         with:
           tag_name: red-fenix-${{ inputs.target_abi }}-run-${{ github.run_number }}
           name: Red Fenix (${{ inputs.target_abi }}, run #${{ github.run_number }})
-          files: firefox/obj-*/gradle/build/mobile/android/fenix/app/outputs/apk/debug/*.apk
+          files: firefox/obj-*/gradle/build/mobile/android/fenix/app/outputs/apk/fenixDebug/*.apk
           fail_on_unmatched_files: true
