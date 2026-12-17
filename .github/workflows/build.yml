@@ -36,8 +36,10 @@ jobs:
 
       - name: Забрать один срез исходников Firefox
         run: |
-          REPO_URL="https://github.com"
-          git clone --depth=1 --branch "${{ inputs.firefox_ref }}" "$REPO_URL" firefox
+          HOST="https://github.com"
+          PATH_REPO="/mozilla-firefox/firefox.git"
+          git clone --depth=1 --branch "${{ inputs.firefox_ref }}" "${HOST}${PATH_REPO}" firefox
+
 
       - name: Найти файлы темы в этой ревизии
         working-directory: firefox
