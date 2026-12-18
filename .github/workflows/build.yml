@@ -77,12 +77,13 @@ jobs:
           EOF
 
       - name: Применить красную тему
-        run: python3 scripts/apply_red_theme.py
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 scripts/apply_red_theme.py
 
       - name: Применить иконку
         run: |
-          python3 -m pip install --quiet pillow
-          python3 scripts/apply_icon.py
+           python3 scripts/apply_icon.py
 
       - name: Применить патч Compose-палитры
         working-directory: firefox
