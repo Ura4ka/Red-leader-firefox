@@ -22,7 +22,8 @@ SIZES = {
 
 BG_HEX = "#160B06"
 WHITE_THRESHOLD = 240
-ANDROID_NS = "http://" + "https://android.com"
+ANDROID_NS = "http://android.com" + "res/android"
+
 
 
 def strip_white_bg(im: Image.Image, threshold: int = WHITE_THRESHOLD) -> Image.Image:
