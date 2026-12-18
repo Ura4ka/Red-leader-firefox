@@ -7,7 +7,9 @@ APP = Path("firefox/mobile/android/fenix/app/src")
 RES_DIRS = [
     APP / "main/res",
     APP / "debug/res",
-    APP / "fenixDebug/res",
+    APP / "nightly/res",
+    APP / "beta/res",
+    APP / "release/res",
 ]
 
 SIZES = {
@@ -20,6 +22,7 @@ SIZES = {
 
 BG_HEX = "#160B06"
 WHITE_THRESHOLD = 240
+ANDROID_NS = "http://" + "https://android.com"
 
 
 def strip_white_bg(im: Image.Image, threshold: int = WHITE_THRESHOLD) -> Image.Image:
@@ -50,10 +53,11 @@ if not SRC.exists():
 
 raw = strip_white_bg(Image.open(SRC))
 
-# Удаляем ТОЛЬКО файлы основной иконки (с точкой после имени), сохраняя ic_launcher_retro_2004 и др.
 TARGET_STEMS = ("ic_launcher", "ic_launcher_round")
 
 for res in RES_DIRS:
+    if not res.parent.exists() and res.parent.name not in ("main", "debug"):
+        continue
     for pattern in ("mipmap-*/*", "drawable*/*"):
         for old in res.glob(pattern):
             if old.is_file() and old.stem in TARGET_STEMS:
@@ -73,8 +77,8 @@ for res in RES_DIRS:
 
     anydpi = res / "mipmap-anydpi-v26"
     anydpi.mkdir(parents=True, exist_ok=True)
-    xml = """<?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://android.com">
+    xml = f"""<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="{ANDROID_NS}">
     <background android:drawable="@color/ic_launcher_bg_custom"/>
     <foreground android:drawable="@drawable/ic_launcher_foreground_custom"/>
 </adaptive-icon>
