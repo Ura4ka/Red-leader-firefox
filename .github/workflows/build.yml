@@ -32,7 +32,9 @@ jobs:
       - name: Поставить базовые пакеты
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3 python3-pip git curl wget unzip ripgrep
+          sudo apt-get install -y python3 python3-pip python3-pil git curl wget unzip ripgrep
+
+      
 
       - name: Забрать исходники Firefox
         run: |
