@@ -22,8 +22,7 @@ SIZES = {
 
 BG_HEX = "#160B06"
 WHITE_THRESHOLD = 240
-ANDROID_NS = "http://android.com" + "res/android"
-
+ANDROID_NS = "http://android.com"
 
 
 def strip_white_bg(im: Image.Image, threshold: int = WHITE_THRESHOLD) -> Image.Image:
@@ -54,7 +53,7 @@ if not SRC.exists():
 
 raw = strip_white_bg(Image.open(SRC))
 
-TARGET_STEMS = ("ic_launcher", "ic_launcher_round")
+TARGET_STEMS = ("ic_launcher", "ic_launcher_round", "ic_launcher_foreground")
 
 for res in RES_DIRS:
     if not res.parent.exists() and res.parent.name not in ("main", "debug"):
@@ -75,6 +74,7 @@ for res in RES_DIRS:
     fg_dir.mkdir(parents=True, exist_ok=True)
     fg = make_square(raw, 432, fill_ratio=0.64, bg=None)
     fg.save(fg_dir / "ic_launcher_foreground_custom.png")
+    fg.save(fg_dir / "ic_launcher_foreground.png")
 
     anydpi = res / "mipmap-anydpi-v26"
     anydpi.mkdir(parents=True, exist_ok=True)
