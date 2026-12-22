@@ -24,8 +24,13 @@ SIZES = {
 
 BG_HEX = "#160B06"
 WHITE_THRESHOLD = 240
-ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
+ADAPTIVE_XML = """<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://android.com">
+    <background android:drawable="@color/ic_launcher_bg_custom"/>
+    <foreground android:drawable="@drawable/ic_launcher_foreground_custom"/>
+</adaptive-icon>
+"""
 
 def strip_white_bg(im: Image.Image, threshold: int = WHITE_THRESHOLD) -> Image.Image:
     im = im.convert("RGBA")
@@ -37,7 +42,6 @@ def strip_white_bg(im: Image.Image, threshold: int = WHITE_THRESHOLD) -> Image.I
     im.putdata(cleaned)
     return im
 
-
 def make_square(im: Image.Image, size: int, fill_ratio: float, bg: str | None = None) -> Image.Image:
     im = im.convert("RGBA")
     bbox = im.getbbox()
@@ -48,7 +52,6 @@ def make_square(im: Image.Image, size: int, fill_ratio: float, bg: str | None = 
     canvas = Image.new("RGBA", (size, size), bg if bg else (0, 0, 0, 0))
     canvas.paste(im, ((size - im.width) // 2, (size - im.height) // 2), im)
     return canvas
-
 
 if not SRC.exists():
     raise SystemExit(f"Не найден файл иконки: {SRC}")
@@ -83,14 +86,8 @@ for res in RES_DIRS:
 
     anydpi = res / "mipmap-anydpi-v26"
     anydpi.mkdir(parents=True, exist_ok=True)
-    xml = f"""<?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="{ANDROID_NS}">
-    <background android:drawable="@color/ic_launcher_bg_custom"/>
-    <foreground android:drawable="@drawable/ic_launcher_foreground_custom"/>
-</adaptive-icon>
-"""
-    (anydpi / "ic_launcher.xml").write_text(xml, encoding="utf-8")
-    (anydpi / "ic_launcher_round.xml").write_text(xml, encoding="utf-8")
+    (anydpi / "ic_launcher.xml").write_text(ADAPTIVE_XML, encoding="utf-8")
+    (anydpi / "ic_launcher_round.xml").write_text(ADAPTIVE_XML, encoding="utf-8")
 
     values = res / "values"
     values.mkdir(parents=True, exist_ok=True)
