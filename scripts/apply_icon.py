@@ -6,7 +6,9 @@ APP = Path("firefox/mobile/android/fenix/app/src")
 
 RES_DIRS = [
     APP / "main/res",
+    APP / "fenix/res",
     APP / "debug/res",
+    APP / "fenixDebug/res",
     APP / "nightly/res",
     APP / "beta/res",
     APP / "release/res",
@@ -22,7 +24,7 @@ SIZES = {
 
 BG_HEX = "#160B06"
 WHITE_THRESHOLD = 240
-ANDROID_NS = "http://android.com"
+ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
 
 def strip_white_bg(im: Image.Image, threshold: int = WHITE_THRESHOLD) -> Image.Image:
@@ -56,8 +58,11 @@ raw = strip_white_bg(Image.open(SRC))
 TARGET_STEMS = ("ic_launcher", "ic_launcher_round", "ic_launcher_foreground")
 
 for res in RES_DIRS:
-    if not res.parent.exists() and res.parent.name not in ("main", "debug"):
+    if not res.parent.exists():
         continue
+
+    print(f"Applying icon to: {res}")
+
     for pattern in ("mipmap-*/*", "drawable*/*"):
         for old in res.glob(pattern):
             if old.is_file() and old.stem in TARGET_STEMS:
