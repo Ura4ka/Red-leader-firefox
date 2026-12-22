@@ -23,71 +23,78 @@ SIZES = {
 }
 
 BG_HEX = "#160B06"
-WHITE_THRESHOLD = 240
+ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
-ADAPTIVE_XML = """<?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://android.com">
-    <background android:drawable="@color/ic_launcher_bg_custom"/>
-    <foreground android:drawable="@drawable/ic_launcher_foreground_custom"/>
-</adaptive-icon>
-"""
 
-def strip_white_bg(im: Image.Image, threshold: int = WHITE_THRESHOLD) -> Image.Image:
+def make_full_square(im: Image.Image, size: int, fill_ratio: float = 1.0) -> Image.Image:
     im = im.convert("RGBA")
-    pixels = im.getdata()
-    cleaned = [
-        (r, g, b, 0) if (a > 0 and r >= threshold and g >= threshold and b >= threshold) else (r, g, b, a)
-        for r, g, b, a in pixels
-    ]
-    im.putdata(cleaned)
-    return im
+    # Обрезаем до квадрата по центру, если исходник прямоугольный
+    w, h = im.size
+    side = min(w, h)
+    left = (w - side) // 2
+    top = (h - side) // 2
+    im = im.crop((left, top, left + side, top + side))
 
-def make_square(im: Image.Image, size: int, fill_ratio: float, bg: str | None = None) -> Image.Image:
-    im = im.convert("RGBA")
-    bbox = im.getbbox()
-    if bbox:
-        im = im.crop(bbox)
     target = int(size * fill_ratio)
-    im.thumbnail((target, target), Image.Resampling.LANCZOS)
-    canvas = Image.new("RGBA", (size, size), bg if bg else (0, 0, 0, 0))
-    canvas.paste(im, ((size - im.width) // 2, (size - im.height) // 2), im)
+    im = im.resize((target, target), Image.Resampling.LANCZOS)
+
+    canvas = Image.new("RGBA", (size, size), BG_HEX)
+    offset = (size - target) // 2
+    canvas.paste(im, (offset, offset), im)
     return canvas
+
 
 if not SRC.exists():
     raise SystemExit(f"Не найден файл иконки: {SRC}")
 
-raw = strip_white_bg(Image.open(SRC))
+raw = Image.open(SRC)
 
-TARGET_STEMS = ("ic_launcher", "ic_launcher_round", "ic_launcher_foreground")
+TARGET_STEMS = (
+    "ic_launcher",
+    "ic_launcher_round",
+    "ic_launcher_foreground",
+    "ic_launcher_background",
+)
 
 for res in RES_DIRS:
     if not res.parent.exists():
         continue
 
-    print(f"Applying icon to: {res}")
+    print(f"Applying icon with background to: {res}")
 
     for pattern in ("mipmap-*/*", "drawable*/*"):
         for old in res.glob(pattern):
             if old.is_file() and old.stem in TARGET_STEMS:
                 old.unlink()
 
+    # Растровые иконки заполняют 100% площади (без лишней рамки)
     for folder, px in SIZES.items():
         out_dir = res / folder
         out_dir.mkdir(parents=True, exist_ok=True)
-        icon = make_square(raw, px, fill_ratio=0.82, bg=BG_HEX)
+        icon = make_full_square(raw, px, fill_ratio=1.0)
         icon.save(out_dir / "ic_launcher.png")
         icon.save(out_dir / "ic_launcher_round.png")
 
+    # Для адаптивной иконки foreground занимает ~72%, чтобы при обрезке лаунчером под круг/сквиркл не срезались края рисунка
     fg_dir = res / "drawable-nodpi"
     fg_dir.mkdir(parents=True, exist_ok=True)
-    fg = make_square(raw, 432, fill_ratio=0.64, bg=None)
-    fg.save(fg_dir / "ic_launcher_foreground_custom.png")
-    fg.save(fg_dir / "ic_launcher_foreground.png")
+    fg_adaptive = make_full_square(raw, 432, fill_ratio=0.72)
+    fg_adaptive.save(fg_dir / "ic_launcher_foreground_custom.png")
+
+    # Для экрана запуска (Splash Screen) сохраняем полную версию
+    fg_splash = make_full_square(raw, 432, fill_ratio=1.0)
+    fg_splash.save(fg_dir / "ic_launcher_foreground.png")
 
     anydpi = res / "mipmap-anydpi-v26"
     anydpi.mkdir(parents=True, exist_ok=True)
-    (anydpi / "ic_launcher.xml").write_text(ADAPTIVE_XML, encoding="utf-8")
-    (anydpi / "ic_launcher_round.xml").write_text(ADAPTIVE_XML, encoding="utf-8")
+    xml = f"""<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="{ANDROID_NS}">
+    <background android:drawable="@color/ic_launcher_bg_custom"/>
+    <foreground android:drawable="@drawable/ic_launcher_foreground_custom"/>
+</adaptive-icon>
+"""
+    (anydpi / "ic_launcher.xml").write_text(xml, encoding="utf-8")
+    (anydpi / "ic_launcher_round.xml").write_text(xml, encoding="utf-8")
 
     values = res / "values"
     values.mkdir(parents=True, exist_ok=True)
@@ -97,4 +104,4 @@ for res in RES_DIRS:
         encoding="utf-8",
     )
 
-print("Custom launcher icon applied cleanly.")
+print("Custom launcher icon with background applied cleanly.")
