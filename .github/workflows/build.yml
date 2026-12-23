@@ -34,20 +34,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y python3 python3-pip python3-pil git curl wget unzip ripgrep
 
-      
-
       - name: Забрать исходники Firefox
         run: |
           HOST="https://github.com"
           PATH_REPO="/mozilla-firefox/firefox.git"
           git clone --depth=100 --branch "${{ inputs.firefox_ref }}" "${HOST}${PATH_REPO}" firefox
-
-      - name: Найти файлы темы в этой ревизии
-        working-directory: firefox
-        run: |
-          rg -n "lightColorPalette|darkColorPalette|privateColorPalette|FirefoxTheme" \
-            mobile/android/fenix/app/src/main/ \
-            mobile/android/android-components/components/compose/base/ || true
 
       - name: Подтянуть зависимости для полной сборки Android (NDK + Rust)
         working-directory: firefox
@@ -76,24 +67,103 @@ jobs:
           org.gradle.daemon=false
           EOF
 
-      - name: Применить красную тему
+      - name: Убрать весь Acorn & Photon Violet и заменить на Коралловый + Красный бутон
         run: |
-          python3 -m pip install --quiet pillow
-          python3 scripts/apply_red_theme.py
+          python3 - << 'EOF'
+          import colorsys
+          import re
+          from pathlib import Path
+
+          ROOT = Path("firefox/mobile/android")
+
+          # Точечные замены для ключевых акцентов Acorn / Photon
+          EXACT_MAP = {
+              # Светлые коралловые оттенки (для светлой темы и текста в темной)
+              "ffb4ff": "ffb2a8",
+              "e7aaff": "ff9e94",
+              "c689ff": "ff8a80",
+              "ab71ff": "ff7066",
+              "9550ff": "ff5252",
+              "9059ff": "ff6b6b",
+              "8040ff": "e53935",
+              "7542e5": "d32f2f",
+              # Глубокие оттенки красного бутона (для темной темы и нажатий)
+              "592acb": "b71c1c",
+              "45278d": "8e0000",
+              "321c64": "5c0000",
+              "291d4f": "420808",
+              "211540": "330505",
+              "1c1b22": "1c1313",
+          }
+
+          def shift_violet_to_red(hex_rgb: str) -> str:
+              low = hex_rgb.lower()
+              if low in EXACT_MAP:
+                  return EXACT_MAP[low]
+
+              r = int(low[0:2], 16) / 255.0
+              g = int(low[2:4], 16) / 255.0
+              b = int(low[4:6], 16) / 255.0
+              h, s, v = colorsys.rgb_to_hsv(r, g, b)
+              deg = h * 360.0
+
+              # Перехватываем весь фиолетово-сиреневый диапазон (250°..315°) с заметной насыщенностью
+              if 250.0 <= deg <= 315.0 and s >= 0.22:
+                  if v >= 0.72:
+                      # Яркие оттенки -> Коралловый (около 4° по кругу HSV)
+                      new_h = 4.0 / 360.0
+                      new_s = min(1.0, s * 1.05)
+                      new_v = v
+                  else:
+                      # Темные оттенки -> Цвет красного бутона (около 0°..358°, глубокий насыщенный)
+                      new_h = 358.0 / 360.0
+                      new_s = min(1.0, max(s, 0.78))
+                      new_v = max(0.18, v * 0.92)
+                  nr, ng, nb = colorsys.hsv_to_rgb(new_h, new_s, new_v)
+                  return f"{int(round(nr*255)):02x}{int(round(ng*255)):02x}{int(round(nb*255)):02x}"
+
+              return hex_rgb
+
+          updated_files = 0
+          for ext in ("*.xml", "*.kt"):
+              for f in ROOT.rglob(ext):
+                  if "geckoview" in f.parts or "test" in f.parts or "androidTest" in f.parts:
+                      continue
+                  # Обрабатываем только файлы цветов, тем и UI-компонентов
+                  if not any(k in f.name.lower() for k in ("color", "theme", "palette", "acorn", "photon")):
+                      continue
+                  try:
+                      text = f.read_text(encoding="utf-8")
+                  except Exception:
+                      continue
+
+                  def repl(m):
+                      prefix = m.group(1)   # '#' или '0x'
+                      alpha = m.group(2) or ""
+                      rgb = m.group(3)
+                      new_rgb = shift_violet_to_red(rgb)
+                      if rgb.isupper():
+                          new_rgb = new_rgb.upper()
+                      return f"{prefix}{alpha}{new_rgb}"
+
+                  new_text = re.sub(
+                      r"(#|0x)([0-9a-fA-F]{2})?([0-9a-fA-F]{6})(?![0-9a-fA-F])",
+                      repl,
+                      text,
+                  )
+
+                  if new_text != text:
+                      f.write_text(new_text, encoding="utf-8")
+                      updated_files += 1
+                      print(f"Replaced violet colors in: {f}")
+
+          print(f"Total theme/color files updated: {updated_files}")
+          EOF
 
       - name: Применить иконку
         run: |
-           python3 scripts/apply_icon.py
-
-      - name: Применить патч Compose-палитры
-        working-directory: firefox
-        run: |
-          if [ -f ../patches/red-theme.patch ]; then
-            git apply --check ../patches/red-theme.patch
-            git apply ../patches/red-theme.patch
-          else
-            echo "patches/red-theme.patch не найден — соберётся только XML-часть"
-          fi
+          python3 -m pip install --quiet pillow
+          python3 scripts/apply_icon.py
 
       - name: Собрать GeckoView и Fenix Debug APK
         working-directory: firefox
@@ -112,7 +182,6 @@ jobs:
             grep -E -A 5 "FAILURE:|What went wrong:|Execution failed|^> |Caused by:" gradle.log | grep -v "^\s*at " | head -n 60
             exit "$rc"
           fi
-
 
       - name: Выгрузить APK
         uses: actions/upload-artifact@v4
