@@ -67,6 +67,49 @@ jobs:
           org.gradle.daemon=false
           EOF
 
+      - name: Встроить офлайн-детектор крашей (fenix_crash.txt)
+        run: |
+          python3 - << 'EOF'
+          from pathlib import Path
+
+          app_kt = next(Path("firefox/mobile/android/fenix/app/src/main").rglob("FenixApplication.kt"), None)
+          if not app_kt:
+              raise SystemExit("FenixApplication.kt не найден!")
+
+          text = app_kt.read_text(encoding="utf-8")
+
+          hook_code = '''
+                  val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
+                  Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                      try {
+                          val report = buildString {
+                              appendLine("=== FENIX CRASH REPORT ===")
+                              appendLine("Thread: ${thread.name}")
+                              appendLine(android.util.Log.getStackTraceString(throwable))
+                          }
+                          getExternalFilesDir(null)?.let { dir ->
+                              java.io.File(dir, "fenix_crash.txt").writeText(report)
+                          }
+                          java.io.File("/sdcard/Download/fenix_crash.txt").writeText(report)
+                      } catch (_: Throwable) {}
+                      prevHandler?.uncaughtException(thread, throwable)
+                  }
+          '''
+
+          # Вставляем перехватчик в самое начало attachBaseContext или onCreate
+          if "override fun attachBaseContext(" in text:
+              target = "super.attachBaseContext(base)"
+              assert target in text, "Не найден super.attachBaseContext"
+              text = text.replace(target, target + "\n" + hook_code, 1)
+          else:
+              target = "super.onCreate()"
+              assert target in text, "Не найден super.onCreate"
+              text = text.replace(target, target + "\n" + hook_code, 1)
+
+          app_kt.write_text(text, encoding="utf-8")
+          print(f"Crash detector injected into: {app_kt}")
+          EOF
+
       - name: Убрать весь Acorn & Photon Violet и заменить на Коралловый + Красный бутон
         run: |
           python3 - << 'EOF'
@@ -76,9 +119,7 @@ jobs:
 
           ROOT = Path("firefox/mobile/android")
 
-          # Точечные замены для ключевых акцентов Acorn / Photon
           EXACT_MAP = {
-              # Светлые коралловые оттенки (для светлой темы и текста в темной)
               "ffb4ff": "ffb2a8",
               "e7aaff": "ff9e94",
               "c689ff": "ff8a80",
@@ -87,7 +128,6 @@ jobs:
               "9059ff": "ff6b6b",
               "8040ff": "e53935",
               "7542e5": "d32f2f",
-              # Глубокие оттенки красного бутона (для темной темы и нажатий)
               "592acb": "b71c1c",
               "45278d": "8e0000",
               "321c64": "5c0000",
@@ -107,15 +147,12 @@ jobs:
               h, s, v = colorsys.rgb_to_hsv(r, g, b)
               deg = h * 360.0
 
-              # Перехватываем весь фиолетово-сиреневый диапазон (250°..315°) с заметной насыщенностью
               if 250.0 <= deg <= 315.0 and s >= 0.22:
                   if v >= 0.72:
-                      # Яркие оттенки -> Коралловый (около 4° по кругу HSV)
                       new_h = 4.0 / 360.0
                       new_s = min(1.0, s * 1.05)
                       new_v = v
                   else:
-                      # Темные оттенки -> Цвет красного бутона (около 0°..358°, глубокий насыщенный)
                       new_h = 358.0 / 360.0
                       new_s = min(1.0, max(s, 0.78))
                       new_v = max(0.18, v * 0.92)
@@ -129,7 +166,6 @@ jobs:
               for f in ROOT.rglob(ext):
                   if "geckoview" in f.parts or "test" in f.parts or "androidTest" in f.parts:
                       continue
-                  # Обрабатываем только файлы цветов, тем и UI-компонентов
                   if not any(k in f.name.lower() for k in ("color", "theme", "palette", "acorn", "photon")):
                       continue
                   try:
@@ -138,7 +174,7 @@ jobs:
                       continue
 
                   def repl(m):
-                      prefix = m.group(1)   # '#' или '0x'
+                      prefix = m.group(1)
                       alpha = m.group(2) or ""
                       rgb = m.group(3)
                       new_rgb = shift_violet_to_red(rgb)
@@ -155,7 +191,6 @@ jobs:
                   if new_text != text:
                       f.write_text(new_text, encoding="utf-8")
                       updated_files += 1
-                      print(f"Replaced violet colors in: {f}")
 
           print(f"Total theme/color files updated: {updated_files}")
           EOF
