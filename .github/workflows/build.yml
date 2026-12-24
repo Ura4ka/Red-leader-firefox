@@ -100,12 +100,12 @@ jobs:
               clip_hook = '''
                   try {
                       val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                      val extrasDump = intent?.extras?.keySet()?.joinToString("\\n") { k -> "$k = ${intent?.extras?.get(k)}" } ?: "no extras"
-                      val extraFiles = java.io.File(filesDir, "mozilla/Crash Reports").walkTopDown()
+                      val keys = intent?.extras?.keySet()?.joinToString(", ") ?: "no extras"
+                      val extraFiles = java.io.File(applicationContext.filesDir, "mozilla/Crash Reports").walkTopDown()
                           .filter { it.isFile && (it.extension == "extra" || it.extension == "txt") }
                           .take(2)
                           .joinToString("\\n---\\n") { it.name + ":\\n" + it.readText().take(3500) }
-                      val reportText = "=== CRASH REPORT ===\\n$extrasDump\\n=== EXTRA FILES ===\\n$extraFiles"
+                      val reportText = "=== CRASH REPORT ===\\nKeys: $keys\\n=== EXTRA FILES ===\\n$extraFiles"
                       cm.setPrimaryClip(android.content.ClipData.newPlainText("FenixCrash", reportText))
                   } catch (e: Throwable) {
                       try {
@@ -216,15 +216,15 @@ jobs:
           ./mach --no-interactive build 2>&1 | tee build.log
           rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ]; then
-            echo "=== ПРИЧИНА ПАДЕНИЯ build ==="
-            grep -E -A 5 "FAILURE:|What went wrong:|Execution failed|ERROR:|error:" build.log | grep -v "^\s*at " | head -n 60
+            echo "=== ХВОСТ build.log ==="
+            tail -n 50 build.log
             exit "$rc"
           fi
           ./mach gradle :fenix:assembleDebug -PdisableLeakCanary --console=plain 2>&1 | tee gradle.log
           rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ]; then
-            echo "=== ПРИЧИНА ПАДЕНИЯ gradle ==="
-            grep -E -A 5 "FAILURE:|What went wrong:|Execution failed|^> |Caused by:" gradle.log | grep -v "^\s*at " | head -n 60
+            echo "=== ХВОСТ gradle.log ==="
+            tail -n 60 gradle.log
             exit "$rc"
           fi
 
