@@ -67,47 +67,29 @@ jobs:
           org.gradle.daemon=false
           EOF
 
-      - name: Встроить офлайн-детектор крашей (fenix_crash.txt)
+      - name: Включить useLegacyPackaging и extractNativeLibs для корректного запуска
         run: |
           python3 - << 'EOF'
           from pathlib import Path
 
-          app_kt = next(Path("firefox/mobile/android/fenix/app/src/main").rglob("FenixApplication.kt"), None)
-          if not app_kt:
-              raise SystemExit("FenixApplication.kt не найден!")
+          # 1. Меняем useLegacyPackaging = false -> true в Gradle-файлах
+          for ext in ("build.gradle", "build.gradle.kts"):
+              for gf in Path("firefox/mobile/android").rglob(ext):
+                  text = gf.read_text(encoding="utf-8")
+                  if "useLegacyPackaging = false" in text:
+                      gf.write_text(text.replace("useLegacyPackaging = false", "useLegacyPackaging = true"), encoding="utf-8")
+                      print(f"Updated useLegacyPackaging in: {gf}")
+                  elif "useLegacyPackaging=false" in text:
+                      gf.write_text(text.replace("useLegacyPackaging=false", "useLegacyPackaging=true"), encoding="utf-8")
+                      print(f"Updated useLegacyPackaging in: {gf}")
 
-          text = app_kt.read_text(encoding="utf-8")
-
-          hook_code = '''
-                  val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
-                  Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-                      try {
-                          val report = buildString {
-                              appendLine("=== FENIX CRASH REPORT ===")
-                              appendLine("Thread: ${thread.name}")
-                              appendLine(android.util.Log.getStackTraceString(throwable))
-                          }
-                          getExternalFilesDir(null)?.let { dir ->
-                              java.io.File(dir, "fenix_crash.txt").writeText(report)
-                          }
-                          java.io.File("/sdcard/Download/fenix_crash.txt").writeText(report)
-                      } catch (_: Throwable) {}
-                      prevHandler?.uncaughtException(thread, throwable)
-                  }
-          '''
-
-          # Вставляем перехватчик в самое начало attachBaseContext или onCreate
-          if "override fun attachBaseContext(" in text:
-              target = "super.attachBaseContext(base)"
-              assert target in text, "Не найден super.attachBaseContext"
-              text = text.replace(target, target + "\n" + hook_code, 1)
-          else:
-              target = "super.onCreate()"
-              assert target in text, "Не найден super.onCreate"
-              text = text.replace(target, target + "\n" + hook_code, 1)
-
-          app_kt.write_text(text, encoding="utf-8")
-          print(f"Crash detector injected into: {app_kt}")
+          # 2. Дублируем в AndroidManifest.xml
+          for manifest in Path("firefox/mobile/android/fenix/app/src").rglob("AndroidManifest.xml"):
+              text = manifest.read_text(encoding="utf-8")
+              if 'extractNativeLibs="false"' in text:
+                  text = text.replace('extractNativeLibs="false"', 'extractNativeLibs="true"')
+                  manifest.write_text(text, encoding="utf-8")
+                  print(f"Updated extractNativeLibs in: {manifest}")
           EOF
 
       - name: Убрать весь Acorn & Photon Violet и заменить на Коралловый + Красный бутон
@@ -199,26 +181,7 @@ jobs:
         run: |
           python3 -m pip install --quiet pillow
           python3 scripts/apply_icon.py
-          
-      - name: Разрешить распаковку нативных библиотек (extractNativeLibs=true)
-        run: |
-          python3 - << 'EOF'
-          import re
-          from pathlib import Path
 
-          for manifest in Path("firefox/mobile/android/fenix/app/src").rglob("AndroidManifest.xml"):
-              text = manifest.read_text(encoding="utf-8")
-              if 'extractNativeLibs="false"' in text:
-                  text = text.replace('extractNativeLibs="false"', 'extractNativeLibs="true"')
-                  manifest.write_text(text, encoding="utf-8")
-                  print(f"Updated extractNativeLibs in: {manifest}")
-              elif "<application" in text and "extractNativeLibs" not in text:
-                  text = text.replace("<application", '<application android:extractNativeLibs="true"', 1)
-                  manifest.write_text(text, encoding="utf-8")
-                  print(f"Added extractNativeLibs=true to: {manifest}")
-          EOF
-
-      
       - name: Собрать GeckoView и Fenix Debug APK
         working-directory: firefox
         run: |
@@ -236,6 +199,8 @@ jobs:
             grep -E -A 5 "FAILURE:|What went wrong:|Execution failed|^> |Caused by:" gradle.log | grep -v "^\s*at " | head -n 60
             exit "$rc"
           fi
+          echo "=== ПРОВЕРКА УПАКОВКИ БИБЛИОТЕК В APK ==="
+          unzip -v obj-*/gradle/build/mobile/android/fenix/app/outputs/apk/debug/*.apk | grep "libxul.so" || true
 
       - name: Выгрузить APK
         uses: actions/upload-artifact@v4
