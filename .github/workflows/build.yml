@@ -72,24 +72,52 @@ jobs:
           python3 - << 'EOF'
           from pathlib import Path
 
-          # 1. Меняем useLegacyPackaging = false -> true в Gradle-файлах
           for ext in ("build.gradle", "build.gradle.kts"):
               for gf in Path("firefox/mobile/android").rglob(ext):
                   text = gf.read_text(encoding="utf-8")
                   if "useLegacyPackaging = false" in text:
                       gf.write_text(text.replace("useLegacyPackaging = false", "useLegacyPackaging = true"), encoding="utf-8")
-                      print(f"Updated useLegacyPackaging in: {gf}")
                   elif "useLegacyPackaging=false" in text:
                       gf.write_text(text.replace("useLegacyPackaging=false", "useLegacyPackaging=true"), encoding="utf-8")
-                      print(f"Updated useLegacyPackaging in: {gf}")
 
-          # 2. Дублируем в AndroidManifest.xml
           for manifest in Path("firefox/mobile/android/fenix/app/src").rglob("AndroidManifest.xml"):
               text = manifest.read_text(encoding="utf-8")
               if 'extractNativeLibs="false"' in text:
                   text = text.replace('extractNativeLibs="false"', 'extractNativeLibs="true"')
                   manifest.write_text(text, encoding="utf-8")
-                  print(f"Updated extractNativeLibs in: {manifest}")
+          EOF
+
+      - name: Копировать причину краша в буфер обмена при открытии экрана сбоя
+        run: |
+          python3 - << 'EOF'
+          from pathlib import Path
+
+          crash_act = next(Path("firefox/mobile/android").rglob("CrashReporterActivity.kt"), None)
+          if not crash_act:
+              print("WARNING: CrashReporterActivity.kt not found")
+          else:
+              text = crash_act.read_text(encoding="utf-8")
+              clip_hook = '''
+                  try {
+                      val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                      val extrasDump = intent?.extras?.keySet()?.joinToString("\\n") { k -> "$k = ${intent?.extras?.get(k)}" } ?: "no extras"
+                      val extraFiles = java.io.File(filesDir, "mozilla/Crash Reports").walkTopDown()
+                          .filter { it.isFile && (it.extension == "extra" || it.extension == "txt") }
+                          .take(2)
+                          .joinToString("\\n---\\n") { it.name + ":\\n" + it.readText().take(3500) }
+                      val reportText = "=== CRASH REPORT ===\\n$extrasDump\\n=== EXTRA FILES ===\\n$extraFiles"
+                      cm.setPrimaryClip(android.content.ClipData.newPlainText("FenixCrash", reportText))
+                  } catch (e: Throwable) {
+                      try {
+                          val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                          cm.setPrimaryClip(android.content.ClipData.newPlainText("FenixCrashErr", e.toString()))
+                      } catch (_: Throwable) {}
+                  }
+              '''
+              if "super.onCreate(savedInstanceState)" in text:
+                  text = text.replace("super.onCreate(savedInstanceState)", "super.onCreate(savedInstanceState)\n" + clip_hook, 1)
+                  crash_act.write_text(text, encoding="utf-8")
+                  print(f"Clipboard crash reporter injected into: {crash_act}")
           EOF
 
       - name: Убрать весь Acorn & Photon Violet и заменить на Коралловый + Красный бутон
@@ -199,8 +227,6 @@ jobs:
             grep -E -A 5 "FAILURE:|What went wrong:|Execution failed|^> |Caused by:" gradle.log | grep -v "^\s*at " | head -n 60
             exit "$rc"
           fi
-          echo "=== ПРОВЕРКА УПАКОВКИ БИБЛИОТЕК В APK ==="
-          unzip -v obj-*/gradle/build/mobile/android/fenix/app/outputs/apk/debug/*.apk | grep "libxul.so" || true
 
       - name: Выгрузить APK
         uses: actions/upload-artifact@v4
